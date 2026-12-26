@@ -89,6 +89,55 @@ def site():
             server.terminate()
 
 
+def accessible_sections(browser, url):
+    """Zoom controls and the WebGL warning must leave the entire section reachable."""
+    page = browser.new_page(is_mobile=True, has_touch=True, device_scale_factor=2,
+                            viewport={"width": 390, "height": 844})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("requestfailed", lambda r: errors.append(r.failure))
+    try:
+        for query in ["", "?assets=local"]:
+            page.goto(url + query)
+            page.wait_for_function("()=>window.Workbench?.model()?.dim[0]===38")
+            assert page.is_visible("#drawing")
+            for width, height in [(390, 844), (320, 700), (768, 960), (1366, 900)]:
+                page.set_viewport_size({"width": width, "height": height})
+                # A solid 16 × 16 square from the procedural demo foundation.
+                page.evaluate("()=>Workbench.frame({bounds:[[1,16],[1,2],[1,16]],drawing:{axis:1,layer:1}})")
+                page.locator("#drawing").scroll_into_view_if_needed()
+                page.evaluate("()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)))")
+                point = page.evaluate("""() => {
+                    const canvas = document.getElementById('drawing');
+                    const r = canvas.getBoundingClientRect();
+                    const cell = (Math.min(canvas.width, canvas.height) - 46) / 16;
+                    let x, y;
+                    for (let i=0; i<16; i++) for (let j=0; j<16; j++) {
+                        x = r.left + r.width * (.5 + (i-7.5) * cell / canvas.width);
+                        y = r.top + r.height * (.5 + (j-7.5) * cell / canvas.height);
+                        if (document.elementFromPoint(x,y) !== canvas)
+                            throw Error('Section cell obstructed at ' + i + ',' + j);
+                    }
+                    return [x, y];
+                }""")
+                page.touchscreen.tap(*point)
+                page.wait_for_function("()=>document.querySelector('#block-outline[data-cell]')")
+                assert page.evaluate("Workbench.selection()") == [16, 1, 16]
+                assert page.evaluate("""() => {
+                    const a = document.querySelector('#drawing').getBoundingClientRect();
+                    const b = document.querySelector('#block-outline').getBoundingClientRect();
+                    return ['x','y','width','height'].every(k=>Math.abs(a[k]-b[k])<1);
+                }""")
+                page.locator("#zoomin").tap()
+                page.wait_for_function("()=>document.querySelector('#stamp').textContent.includes('%')")
+                page.locator("#zoomout").tap()
+                page.wait_for_function("()=>!document.querySelector('#stamp').textContent.includes('%')")
+        assert not errors, errors
+        print("PASS  unobstructed sections, touch selection, outline and zoom without WebGL")
+    finally:
+        page.close()
+
+
 def exercise(page, url):
     page.set_default_timeout(35000)
     client = os.getenv("BLOCKVIEW_CLIENT")
@@ -241,3 +290,10 @@ if __name__ == "__main__":
             exercise(browser.new_page(viewport={"width":1366,"height":900}), base)
         finally:
             browser.close()
+        fallback = playwright.chromium.launch(headless=True, args=[
+            "--disable-webgl", "--disable-background-networking",
+        ])
+        try:
+            accessible_sections(fallback, base)
+        finally:
+            fallback.close()

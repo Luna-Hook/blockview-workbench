@@ -25,6 +25,8 @@ python tests/browser.py
 
 The test starts a temporary loopback server unless you pass a URL. It creates the Sponge, Litematica and BVT3 fixtures entirely in memory. A clean browser checks a direct lookup link, local-only mode, an example map, a three-biome OR query, region math, phone and desktop layouts, picking above and below a slab, X/Y/Z cuts, the five texture tiers, six pattern shapes, saved imports after reload and an exact scene.
 
+A second browser starts with WebGL disabled. It checks all 256 cell centers in a 16 × 16 section, taps the last cell on a high-density touch display, compares the canvas and outline bounds and uses both zoom controls. The test covers fallback and local-only modes at widths from 320 to 1,366 pixels.
+
 Online mode requires network access to Mojang’s client asset host. To test without those requests, point `BLOCKVIEW_CLIENT` to an original Java Edition 1.21.11 client JAR you already have. This option is restricted to loopback and the client is read by the test browser only. Keep it outside the repository.
 
 ```sh

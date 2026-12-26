@@ -1930,3 +1930,58 @@ footer {
   max-height: calc(100dvh - 130px);
   overflow-y: auto;
 }
+
+/* A section can fill the whole canvas, including its corners. Put
+   interactive controls and any WebGL warning in a separate row. */
+.viewport:has(#drawing:not([hidden])) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  background: #17232a;
+}
+#drawing:not([hidden]),
+#drawing:not([hidden]) ~ #block-outline {
+  grid-area: 1 / 1 / 2 / -1;
+  min-height: 0;
+  min-width: 0;
+}
+#drawing:not([hidden]) ~ .compass {
+  display: none;
+}
+#drawing:not([hidden]) ~ .stamp {
+  grid-area: 2 / 1;
+  position: static;
+  margin: 0 10px;
+  padding: 6px 0;
+  align-self: center;
+  justify-self: start;
+  max-width: none;
+  border: 0;
+}
+#drawing:not([hidden]) ~ .zoom {
+  grid-area: 2 / 2;
+  position: static;
+  display: flex;
+  gap: 6px;
+  padding: 5px 7px;
+}
+#drawing:not([hidden]) ~ .zoom button {
+  min-height: 40px;
+  min-width: 40px;
+}
+#drawing:not([hidden]) ~ #viewport-alert {
+  grid-area: 3 / 1 / 4 / -1;
+  position: static;
+  margin: 0;
+  max-width: none;
+  padding: 7px 10px;
+  border-width: 1px 0 0;
+  box-shadow: none;
+  font-size: 0.875rem;
+}
+@media (pointer: coarse), (max-width: 660px) {
+  #drawing:not([hidden]) ~ .zoom button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
