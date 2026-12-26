@@ -1,0 +1,16 @@
+{
+  "name": "blockview-workbench",
+  "version": "0.3.0",
+  "private": true,
+  "description": "A browser-based Java schematic workbench and deterministic biome map.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node tools/build.mjs && node --test --test-concurrency=1 tests/*.cjs",
+    "start": "node tools/build.mjs && node tools/serve.mjs",
+    "wasm": "node tools/build-biomes.mjs"
+  }
+}
