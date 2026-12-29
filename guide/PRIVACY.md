@@ -12,7 +12,11 @@ Valid imported schematics are copied into this browser’s IndexedDB for the **S
 
 Use **Remove selected** or **Clear library** to remove browser copies. This leaves the files on your disk alone. Saved viewpoints, pins and supply information can also use local storage. Clearing site data removes these settings and the library. A browser may evict site data independently.
 
-The seed tools calculate in a browser worker. They send no seed queries to an application server. **Remember settings and seed here** saves the seed and settings to local storage in plain text. Uncheck it to remove those settings. Seed File Lookup uses form memory only and does not open a pasted path or check your files.
+## Seeds remembered by older versions
+
+Versions before 0.4 could store one seed and its search settings in plain text if you opted in. Open [the old Seed Map bookmark](https://luna-hook.github.io/blockview-workbench/#seed-map) on the same browser profile and origin. Choose **Recover saved seed settings** to display the number. **Copy seed** writes only the number to your clipboard. **Export settings JSON** downloads the seed, coordinates and query options in readable text. Keep this file private. Prior versions held Seed File Lookup entries in the form only. **Forget saved settings** removes the old Workbench seed and search settings after confirmation. It leaves your saved schematics and other sites’ settings alone.
+
+Workbench opens Minecraft Seed Master only when you follow a link. It passes a fixed address without the seed, search fields, referrer or current build. For separate GitHub Pages projects under one hostname, the shared-origin caveat above still applies.
 
 ## Sharing
 

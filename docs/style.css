@@ -1985,3 +1985,123 @@ footer {
     min-width: 44px;
   }
 }
+
+/* Only former seed tool bookmarks show the handoff. */
+main:has(> #tool-move:not([hidden])) > .document {
+  display: none;
+}
+#tool-move {
+  margin-bottom: clamp(20px, 3vw, 32px);
+  padding: clamp(16px, 2.1vw, 24px);
+  border: 1px solid #597557;
+  border-radius: 10px;
+  background: #1a2c2a;
+  overflow-wrap: anywhere;
+}
+#tool-move h2 {
+  margin: 0 0 6px;
+  color: #dfedcf;
+  width: fit-content;
+  border-radius: 2px;
+  outline-color: var(--accent);
+  outline-offset: 4px;
+  font-size: clamp(1.25rem, 2.2vw, 1.55rem);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+#tool-move p {
+  margin: 0;
+  line-height: 1.5;
+  font-size: 0.95rem;
+  max-width: 64ch;
+  color: #c2d0cc;
+}
+.move-main,
+.move-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.move-main {
+  justify-content: space-between;
+  gap: 16px 28px;
+}
+.move-main > div:first-child {
+  flex: 1 1 22rem;
+}
+#tool-move a,
+#tool-move button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 0.925rem;
+  font-weight: 650;
+  line-height: 1.35;
+  white-space: normal;
+}
+#tool-move a {
+  text-decoration: none;
+  border-radius: 6px;
+  color: #142016;
+  background: #c9e1a8;
+}
+#tool-move a:hover {
+  background: #daefbd;
+}
+#tool-move :is(a, button, summary):focus-visible,
+.roadmap a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.roadmap a,
+#old-seed summary {
+  color: #c9e1a8;
+  text-underline-offset: 3px;
+}
+#old-seed {
+  margin-top: 16px;
+  border-top: 1px solid #40574e;
+}
+#old-seed summary {
+  padding: 12px 0 8px;
+  min-height: 44px;
+  line-height: 1.45;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+#old-seed-actions {
+  margin-top: 10px;
+}
+#old-seed-value {
+  font: 1rem/1.45 var(--mono);
+  user-select: all;
+}
+#old-seed-value:empty {
+  display: none;
+}
+@media (max-width: 560px) {
+  .move-actions {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}
+
+#tool-move p + p {
+  margin-top: 4px;
+}
+#old-seed #old-seed-help {
+  margin-top: 12px;
+  font-size: 0.85rem;
+}
+#old-seed-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#old-seed-actions {
+  padding-bottom: 2px;
+}

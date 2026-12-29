@@ -138,6 +138,86 @@ def accessible_sections(browser, url):
         page.close()
 
 
+def former_bookmarks(page, url):
+    """Follow old bookmarks without leaking local data or loading a map engine."""
+    routes = [
+        ("#seed-map", "Seed Map", "https://luna-hook.github.io/minecraft-seed-master/#map"),
+        ("#seed-locator", "Seed Locator", "https://luna-hook.github.io/minecraft-seed-master/#locator"),
+        ("#seed-file-lookup", "Seed File Lookup", "https://luna-hook.github.io/minecraft-seed-master/#file"),
+    ]
+    seed = "-9223372036854775808"
+    current = page.locator("#tool-destination")
+    controls = page.locator("#old-seed summary")
+    for (hash_, label, destination), width in zip(routes, (1366, 320, 390)):
+        page.set_viewport_size({"width": width, "height": 844})
+        page.goto(url + "?assets=local" + hash_)
+        page.wait_for_selector("#tool-move")
+        assert page.title() == "Blockview Workbench"
+        assert page.inner_text("#tool-move-title") == label + " has moved"
+        assert page.locator("#tool-move-title:focus").count() == 1
+        assert page.locator("#planTab[aria-selected=true]").count() == 1
+        assert page.locator("[role=tab]").count() == 7
+        assert page.locator("#workspace-select option").count() == 7
+        assert not page.locator("#seedMapTab, #seedLocateTab, #seedFileTab, #seedFilePage, #region-form, #seed-panel-template").count()
+        assert current.get_attribute("href") == destination
+        assert current.get_attribute("target") == "_blank"
+        assert set(current.get_attribute("rel").split()) >= {"noopener", "noreferrer"}
+        assert current.get_attribute("referrerpolicy") == "no-referrer"
+        assert page.inner_text("#old-seed-value") == ""
+        if hash_ == "#seed-file-lookup":
+            assert "No seed required" in page.inner_text("#move-context")
+            continue
+        controls.click()
+        if width == 1366:
+            page.wait_for_function("()=>document.querySelector('#old-seed-status').textContent.includes('No Workbench')")
+            page.evaluate("""seed => {
+              localStorage.setItem('blockview.seed.v1', JSON.stringify({world: {seed, x:-513, z:511}, query:{nodes:[{id:1}],edges:[]}, economy:true, advanced:false}));
+              localStorage.setItem('test.keep', 'still here');
+            }""", seed)
+        else:
+            page.wait_for_selector("#old-seed-copy")
+            assert page.inner_text("#old-seed-value") == seed
+            assert page.evaluate("() => innerWidth >= document.documentElement.scrollWidth")
+            with page.expect_download() as download:
+                page.click("#old-seed-export")
+            assert download.value.suggested_filename == "workbench-settings.json"
+            assert json.loads(download.value.path().read_text()) == json.loads(
+                page.evaluate("localStorage.getItem('blockview.seed.v1')"))
+            page.click("#old-seed-copy")
+            assert page.evaluate("navigator.clipboard.readText()") == seed
+            assert current.get_attribute("href") == destination
+            assert seed not in page.url
+            page.once("dialog", lambda dialog: dialog.dismiss())
+            page.click("#old-seed-remove")
+            assert page.evaluate("localStorage.getItem('blockview.seed.v1')") is not None
+            page.once("dialog", lambda dialog: dialog.accept())
+            page.click("#old-seed-remove")
+            assert page.evaluate("localStorage.getItem('blockview.seed.v1')") is None
+            assert page.evaluate("localStorage.getItem('test.keep')") == "still here"
+            assert page.inner_text("#old-seed-value") == ""
+    page.click("#tool-dismiss")
+    assert page.locator("#tool-move").is_hidden()
+    assert page.locator("#viewTab:focus").count() == 1
+    assert not urlparse(page.url).fragment
+    page.keyboard.press("ArrowRight")
+    assert page.locator("#toolsTab:focus").count() == 1
+    page.keyboard.press("End")
+    assert page.locator("#planTab:focus").count() == 1
+    page.click(".roadmap a[href='#seed-map']")
+    page.wait_for_selector("#tool-move")
+    page.select_option("#workspace-select", label="Compare")
+    assert page.locator("#tool-move").is_hidden()
+    page.click("#planTab")
+    page.click(".roadmap a[href='#seed-locator']")
+    page.wait_for_selector("#tool-move")
+    assert page.inner_text("#tool-move-title") == "Seed Locator has moved"
+    page.goto(url + "#seed-map-extra")
+    page.wait_for_selector("#tool-move", state="hidden")
+    assert page.locator("#tool-move").is_hidden()
+    page.set_viewport_size({"width": 1366, "height": 900})
+    print("PASS  three old bookmarks, settings export, private seed recovery, dismissal and keyboard navigation")
+
+
 def exercise(page, url):
     page.set_default_timeout(35000)
     client = os.getenv("BLOCKVIEW_CLIENT")
@@ -165,57 +245,38 @@ def exercise(page, url):
         page.wait_for_function("()=>Workbench.selection() && document.querySelector('#block-outline path').getAttribute('d')")
         return page.evaluate("() => Workbench.selection()")
 
-    def drawn():
-        page.wait_for_function("""()=>document.querySelector('#seed-bar').hidden &&
-            document.querySelector('#seed-progress').textContent.includes('cells')""")
-        assert page.locator("#seed-error").is_hidden()
-
-    # File lookup also has a shareable URL with no seed or build information.
-    page.goto(url+"#seed-file-lookup")
-    page.wait_for_selector("#region-name")
-    assert page.inner_text("#region-name") == "r.-1.1.mca"
-    assert not any("piston-data" in u for m,u in net)
-    # Verify that a local-only cold start and seed scan never request game assets.
+    former_bookmarks(page, url)
+    assert not any("piston-data" in u or "seed-worker" in u or ".wasm" in u or
+                   "anvil.js" in u or "file-lookup." in u for m,u in net)
     page.goto(url+"?assets=local")
     page.wait_for_function("()=>window.Workbench?.model()?.dim[0]===38")
     assert page.title() == "Blockview Workbench"
     assert page.is_visible("#drawing")
-    page.click("#seedMapTab")
-    drawn()
-    assert "Pale Garden" in page.inner_text("#seed-hover")
-    page.click("#seedLocateTab")
-    page.click("#seed-run")
-    drawn()
-    assert page.is_visible("#seed-results")
-    assert "Pale Garden" in page.inner_text("#seed-details")
-    page.click("#seed-advanced summary")
-    page.check("#seed-linked")
-    page.click("#seed-add-region")
-    page.click("#seed-add-edge")
-    page.select_option("#seed-join", "or")
-    page.click("#seed-run")
-    drawn()
-    assert "%" in page.inner_text("#seed-details")
-    page.click("#seedFileTab")
-    page.fill("#region-x", "-1")
-    page.fill("#region-z", "0")
-    assert page.inner_text("#region-name") == "r.-1.0.mca"
-    page.click("#region-copy-chunk")
-    assert page.evaluate("navigator.clipboard.readText()") == "-1 0"
-    page.locator("#region-modes label").filter(has_text="File").click()
-    page.fill("#region-file", "DIM-1/poi/r.-1.0.mca")
-    assert "DIM-1/region/r.-1.0.mca" in page.inner_text("#region-paths")
-    assert "-512" in page.inner_text("#region-table")
+    page.click("#compareTab")
+    page.click("#diff-demo")
+    page.wait_for_selector("#diff-rows tr")
+    assert page.is_enabled("#diff-export")
+    page.click("#marksTab")
+    page.fill("#pin-note", "Temporary build marker")
+    page.click("#pin-b")
+    assert "Temporary build marker" in page.inner_text("#pin-list")
+    page.click("#supplyTab")
+    page.wait_for_selector("#supply-rows tr")
+    assert page.is_enabled("#supply-export")
+    page.click("#auditTab")
+    page.click("#audit-demo")
+    page.wait_for_selector("#audit-rows tr")
+    assert page.is_enabled("#audit-export")
     for width in [1366, 768, 390, 320]:
         page.set_viewport_size({"width": width, "height": 844})
-        for tab in ["#planTab", "#seedFileTab"]:
+        for tab in ["#planTab", "#marksTab", "#supplyTab", "#compareTab", "#auditTab", "#viewTab", "#toolsTab"]:
             page.click(tab)
             assert page.evaluate("() => innerWidth >= document.documentElement.scrollWidth")
             assert "Workbench" in page.inner_text(".brand")
             if tab == "#planTab":
                 assert page.evaluate("""() => parseFloat(getComputedStyle(
                     document.querySelector('.roadmap > .help')).paddingTop) >= 14""")
-    print("PASS  local-only mode, seed scan, three-region query, file lookup, mobile brand and spacing")
+    print("PASS  local-only mode, seven workspaces, mobile brand and spacing")
     assert all(urlparse(u).netloc == urlparse(url).netloc for m, u in net), "Unexpected online asset request"
 
     page.set_viewport_size({"width": 1366, "height": 900})

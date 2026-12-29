@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta
       name="description"
-      content="Inspect Minecraft Java schematics, plan block patterns, map biomes and find Anvil region files with Blockview Workbench."
+      content="Inspect Minecraft Java schematics, plan block patterns and compare revisions with Blockview Workbench."
     />
     <meta name="referrer" content="no-referrer" />
     <meta name="theme-color" content="#17232a" />
@@ -14,9 +14,7 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23162229'/%3E%3Cpath d='M12 2 3 7v10l9 5 9-5V7L12 2ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5' fill='none' stroke='%23b7d58f' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E"
     />
     <title>Blockview Workbench</title>
-    <link rel="stylesheet" href="style.css" />
-    <link rel="stylesheet" href="seed.css" />
-    <link rel="stylesheet" href="file-lookup.css" />
+    <link rel="stylesheet" href="style.css?v=0.4.0" />
   </head>
   <body>
     <header class="top">
@@ -61,6 +59,38 @@
       </div>
     </header>
     <main>
+      <aside id="tool-move" aria-labelledby="tool-move-title" hidden>
+        <div class="move-main">
+          <div>
+            <h2 id="tool-move-title" tabindex="-1"></h2>
+            <p id="move-context"></p>
+            <p>This link opens in a new tab without passing your seed, coordinates or schematic.</p>
+          </div>
+          <div class="move-actions">
+            <a
+              id="tool-destination"
+              target="_blank"
+              rel="noopener noreferrer"
+              referrerpolicy="no-referrer"
+            ></a>
+            <button type="button" id="tool-dismiss">Stay in Workbench</button>
+          </div>
+        </div>
+        <details id="old-seed">
+          <summary>Recover saved seed settings</summary>
+          <p id="old-seed-status" role="status"></p>
+          <div class="move-actions" id="old-seed-actions" hidden>
+            <code id="old-seed-value"></code>
+            <button type="button" id="old-seed-copy">Copy seed</button>
+            <button type="button" id="old-seed-export" hidden>Export settings JSON</button>
+            <button type="button" id="old-seed-remove">Forget saved settings</button>
+          </div>
+          <p id="old-seed-help" hidden>
+            The JSON includes the seed, coordinates and search rules. Keep it private. In Seed Master,
+            choose Share → Import library or settings.
+          </p>
+        </details>
+      </aside>
       <div class="document">
         <div>
           <h1 id="title">Frostgate lodge</h1>
@@ -84,9 +114,6 @@
           <button role="tab" aria-selected="true" id="viewTab">Inspect</button
           ><button role="tab" aria-selected="false" id="toolsTab" aria-label="Build patterns">
             <span class="wide">Build patterns</span><span class="narrow">Patterns</span></button
-          ><button role="tab" aria-selected="false" id="seedMapTab">Seed Map</button
-          ><button role="tab" aria-selected="false" id="seedLocateTab">Seed Locator</button
-          ><button role="tab" aria-selected="false" id="seedFileTab">Seed File Lookup</button
           ><button role="tab" aria-selected="false" id="compareTab">Compare</button
           ><button role="tab" aria-selected="false" id="marksTab">Measure &amp; pin</button
           ><button role="tab" aria-selected="false" id="supplyTab">Supply plan</button
@@ -488,10 +515,12 @@
           </p>
         </div>
         <div>
-          <h3>04 · Explore a seed <small>IN THIS VERSION</small></h3>
+          <h3>04 · Work with world seeds <small>MOVED</small></h3>
           <p>
-            Map a biome slice, find connected patches and compare shared borders. Convert block and chunk
-            coordinates to region files in Seed File Lookup.
+            Minecraft Seed Master now includes <a href="#seed-map">Seed Map</a>,
+            <a href="#seed-locator">Seed Locator</a> and
+            <a href="#seed-file-lookup">Seed File Lookup</a>. Open a tool to find its new location or
+            recover saved settings.
           </p>
         </div>
         <div>
@@ -502,391 +531,14 @@
           </p>
         </div>
         <p class="help">
-          This first version is an inspection and planning tool. 3D uses Java 1.21.11 models and textures
-          from Mojang where supported. Section drawings use material colors. Entity text and custom
-          resource packs are not shown. Entities, containers and commands do not run.
+          Workbench is an inspection and planning tool. 3D uses Java 1.21.11 models and textures from
+          Mojang where supported. Section drawings use material colors. Entity text and custom resource
+          packs are not shown. Entities, containers and commands do not run.
         </p>
       </section>
-      <section id="seedMapPage" aria-labelledby="seedMapTab" class="seed-page" hidden></section>
-      <section id="seedLocatePage" aria-labelledby="seedLocateTab" class="seed-page" hidden></section>
-      <section id="seedFilePage" class="lookup" aria-labelledby="seedFileTab" hidden>
-        <div class="lookup-heading">
-          <h1>Seed File Lookup</h1>
-          <p>Convert Java coordinates and Anvil filenames. No seed or world upload needed.</p>
-        </div>
-        <div class="lookup-layout">
-          <div class="lookup-source">
-            <form id="region-form" class="lookup-panel" autocomplete="off" novalidate>
-              <div class="lookup-title">
-                <h2>Start with</h2>
-                <button type="button" id="region-example">Example</button>
-              </div>
-              <fieldset id="region-modes">
-                <legend class="lookup-hidden">Coordinate or file input</legend>
-                <label><input type="radio" name="mode" value="block" checked /><span>Block</span></label>
-                <label><input type="radio" name="mode" value="chunk" /><span>Chunk</span></label>
-                <label><input type="radio" name="mode" value="region" /><span>Region</span></label>
-                <label><input type="radio" name="mode" value="file" /><span>File</span></label>
-              </fieldset>
-              <div id="region-nums" class="lookup-nums">
-                <label
-                  >X<input
-                    id="region-x"
-                    type="text"
-                    value="-1"
-                    autocapitalize="off"
-                    spellcheck="false"
-                    maxlength="64"
-                /></label>
-                <label id="region-y-wrap"
-                  >Y <small>optional</small
-                  ><input id="region-y" type="text" value="64" spellcheck="false" maxlength="64"
-                /></label>
-                <label
-                  >Z<input id="region-z" type="text" value="512" spellcheck="false" maxlength="64"
-                /></label>
-              </div>
-              <label id="region-file-wrap" hidden
-                >Filename or path<input
-                  id="region-file"
-                  type="text"
-                  autocapitalize="off"
-                  spellcheck="false"
-                  placeholder="r.-1.1.mca"
-                  maxlength="4096"
-              /></label>
-              <p class="lookup-note" id="region-hint">
-                Paste X Z or X Y Z into the X field. Fractions round down.
-              </p>
-              <label
-                >Dimension<select id="region-dimension">
-                  <option value="overworld">Overworld</option>
-                  <option value="the_nether">Nether</option>
-                  <option value="the_end">End</option>
-                </select></label
-              >
-              <label
-                >Save layout<select id="region-layout">
-                  <option value="modern">Java 26.1 and later</option>
-                  <option value="legacy">Java through 1.21.11</option>
-                </select></label
-              >
-              <div id="region-error" role="alert" hidden></div>
-              <button type="submit" class="primary">Show location</button>
-              <p class="lookup-note">
-                Results update as you type. Coordinates stay in this tab. Changing dimensions keeps X and
-                Z unchanged.
-              </p>
-            </form>
-            <details class="lookup-panel lookup-help">
-              <summary>How region files work</summary>
-              <p>
-                A chunk spans 16 × 16 blocks. Each region file has space for 32 × 32 chunks, or 512 × 512
-                blocks.
-              </p>
-              <p>
-                Divide a block coordinate by 16 for a chunk or by 512 for a region. Always round down.
-                Block −1 is in chunk −1, region −1, at local chunk 31.
-              </p>
-              <p>
-                Y selects a 16-block section inside a chunk. The same region file covers the entire
-                height. The file’s slot index is local X + 32 × local Z, counting from zero.
-              </p>
-              <p>
-                In
-                <a
-                  href="https://feedback.minecraft.net/hc/en-us/articles/44551668333837-Minecraft-Java-Edition-26-1"
-                  target="_blank"
-                  rel="noreferrer"
-                  >Java 26.1</a
-                >
-                the three vanilla dimensions moved into separate folders under
-                <code>dimensions/minecraft</code>. Older saves use the world root, <code>DIM-1</code> or
-                <code>DIM1</code>.
-              </p>
-            </details>
-          </div>
-          <div id="region-result" class="lookup-output" tabindex="-1" aria-label="Coordinate results">
-            <section class="lookup-panel">
-              <div class="lookup-title">
-                <div>
-                  <span id="region-kicker">Region file</span>
-                  <h2 id="region-name" aria-live="polite"></h2>
-                </div>
-                <button type="button" id="region-copy-name">Copy filename</button>
-              </div>
-              <div class="lookup-breakdown">
-                <div>
-                  <table aria-label="Coordinates and inclusive ranges">
-                    <thead>
-                      <tr>
-                        <th scope="col">Coordinates</th>
-                        <th scope="col">X</th>
-                        <th scope="col">Z</th>
-                      </tr>
-                    </thead>
-                    <tbody id="region-table"></tbody>
-                  </table>
-                  <p class="lookup-note" id="region-section"></p>
-                  <p class="lookup-note" id="region-warning" hidden></p>
-                  <div class="lookup-actions">
-                    <button type="button" id="region-copy-chunk">Copy chunk</button>
-                    <button type="button" id="region-copy-all">Copy summary</button>
-                  </div>
-                </div>
-                <div class="lookup-diagram">
-                  <div class="lookup-diagram-title"><span>Local chunks</span><span>↑ N</span></div>
-                  <canvas
-                    id="region-grid"
-                    width="512"
-                    height="512"
-                    tabindex="0"
-                    role="button"
-                    aria-label="Region grid. Use arrow keys to move, then Enter to inspect a chunk."
-                    aria-describedby="region-probe"
-                  ></canvas>
-                  <p id="region-probe" role="status"></p>
-                  <p class="lookup-note">Tap a square or use arrows and Enter to inspect a chunk.</p>
-                </div>
-              </div>
-            </section>
-            <section class="lookup-panel">
-              <div class="lookup-title"><h2>Paths from the world folder</h2></div>
-              <div id="region-paths"></div>
-              <p class="lookup-note">
-                These are expected paths. Workbench does not check whether a file or chunk exists. Some
-                older saves and server software use different folders.
-              </p>
-            </section>
-            <p class="lookup-feedback" id="region-feedback" role="status"></p>
-          </div>
-        </div>
-      </section>
-      <template id="seed-panel-template">
-        <div class="seed-layout">
-          <div class="seed-main">
-            <div class="seed-heading">
-              <div>
-                <h1 id="seed-heading">Seed Map</h1>
-                <p id="seed-caption">
-                  A horizontal biome slice. Terrain height and structures are not shown.
-                </p>
-              </div>
-              <button type="button" id="seed-settings-link">Settings</button>
-            </div>
-            <div class="seed-sheet">
-              <div class="seed-toolbar">
-                <span id="seed-scale">Enter a seed</span>
-                <div>
-                  <button id="seed-origin" title="Go to the world origin">Origin</button>
-                  <button id="seed-minus" aria-label="Zoom out of biome map">−</button>
-                  <button id="seed-plus" aria-label="Zoom in to biome map">+</button>
-                </div>
-              </div>
-              <div class="seed-drawing">
-                <canvas
-                  id="seed-canvas"
-                  tabindex="0"
-                  aria-label="North-up biome map. Drag or use arrows to pan. Use plus and minus to zoom. Click or tap to pin a coordinate."
-                ></canvas>
-                <div id="seed-awaiting">Enter a world seed and choose Draw map.</div>
-                <div id="seed-north" aria-hidden="true">↑ N</div>
-              </div>
-              <div class="seed-cursor">
-                <div>
-                  <strong id="seed-coordinate">X — &nbsp; Z —</strong
-                  ><span id="seed-hover">Point or tap to inspect a sample.</span>
-                </div>
-                <button id="seed-copy" disabled>Copy XYZ</button>
-              </div>
-              <div class="seed-line">
-                <p id="seed-progress" role="status" aria-live="polite">Ready.</p>
-                <button id="seed-pause" hidden>Pause</button
-                ><button id="seed-cancel" hidden>Cancel</button>
-              </div>
-              <progress
-                id="seed-bar"
-                max="1"
-                value="0"
-                hidden
-                aria-label="Biome scan progress"
-              ></progress>
-            </div>
-            <div id="seed-results" class="seed-sheet" hidden>
-              <div class="seed-headline">
-                <h2>Matches</h2>
-                <span id="seed-result-count"></span>
-              </div>
-              <p id="seed-result-note" class="seed-muted"></p>
-              <div id="seed-candidates" role="group" aria-label="Ranked groups"></div>
-              <div id="seed-details"></div>
-            </div>
-            <div class="seed-sheet" id="seed-legend-card" hidden>
-              <div class="seed-headline">
-                <h2>Visible biomes</h2>
-                <span>Choose a biome to locate</span>
-              </div>
-              <div id="seed-legend"></div>
-            </div>
-            <p class="seed-muted seed-fineprint">
-              Drag to pan. Pinch or scroll to zoom. Coordinates are in this dimension. Only the center
-              block of each cell is sampled. Larger cells can miss narrow patches.
-            </p>
-          </div>
-          <aside class="seed-sidebar" aria-label="Seed settings and locator">
-            <form id="seed-settings" class="seed-sheet" novalidate>
-              <div class="seed-headline">
-                <h2>World settings</h2>
-                <span>Java Edition</span>
-              </div>
-              <label
-                >Seed<input
-                  id="seed-number"
-                  type="text"
-                  spellcheck="false"
-                  autocomplete="off"
-                  maxlength="22"
-                  placeholder="Signed 64-bit number"
-              /></label>
-              <div class="seed-row">
-                <label>Version<select id="seed-version"></select></label>
-                <label
-                  >Dimension<select id="seed-dim">
-                    <option value="0">Overworld</option>
-                    <option value="-1">Nether</option>
-                    <option value="1">End</option>
-                  </select></label
-                >
-              </div>
-              <div class="seed-row seed-thirds">
-                <label>Center X<input id="seed-x" type="number" value="0" step="1" /></label>
-                <label>Center Z<input id="seed-z" type="number" value="0" step="1" /></label>
-                <label>Slice Y<input id="seed-y" type="number" value="96" step="1" /></label>
-              </div>
-              <div class="seed-row">
-                <label
-                  >Radius in blocks<input id="seed-radius" type="number" value="512" min="8" max="65536"
-                /></label>
-                <label
-                  >Processing<select id="seed-budget">
-                    <option value="standard">Standard</option>
-                    <option value="economy">Economy</option>
-                  </select></label
-                >
-              </div>
-              <p class="seed-muted" id="seed-estimate"></p>
-              <label class="seed-check"
-                ><input type="checkbox" id="seed-has-border" />Limit to a world border</label
-              >
-              <div id="seed-border" hidden>
-                <div class="seed-row seed-thirds">
-                  <label>Border X<input id="seed-bx" type="number" value="0" /></label>
-                  <label>Border Z<input id="seed-bz" type="number" value="0" /></label>
-                  <label>Radius<input id="seed-br" type="number" value="5000" min="1" /></label>
-                </div>
-                <p class="seed-muted">
-                  Square limits include the center ± radius on X and Z. At the border, areas and
-                  perimeters end at this limit.
-                </p>
-              </div>
-              <div id="seed-locator" hidden>
-                <div class="seed-headline">
-                  <h2>Find a region</h2>
-                  <span>4-neighbor</span>
-                </div>
-                <div id="seed-first"></div>
-                <details id="seed-advanced">
-                  <summary>Advanced relationships</summary>
-                  <label class="seed-check"
-                    ><input type="checkbox" id="seed-linked" />Find a group of biomes</label
-                  >
-                  <div id="seed-graph" hidden>
-                    <div id="seed-extra"></div>
-                    <button type="button" id="seed-add-region">+ Add region</button>
-                    <div class="seed-headline"><h3>Boundary rules</h3></div>
-                    <label
-                      >Combine rules<select id="seed-join">
-                        <option value="and">All links (AND)</option>
-                        <option value="or">Any link (OR)</option>
-                      </select></label
-                    >
-                    <div id="seed-edges"></div>
-                    <button type="button" id="seed-add-edge">+ Add link</button>
-                    <p class="seed-muted">
-                      All regions must exist. Touching requires a shared edge. Each percentage divides
-                      the shared length by that region’s full perimeter, including holes. A nearby gap
-                      counts intervening blocks along the shortest four-direction path. Touching has gap
-                      0.
-                    </p>
-                  </div>
-                  <label
-                    >Rank by<select id="seed-rank">
-                      <option value="distance">Nearest first</option>
-                      <option value="area">Largest total area</option>
-                      <option value="shared">Longest shared boundary</option>
-                    </select></label
-                  >
-                  <label
-                    >Maximum distance from center<input
-                      type="number"
-                      id="seed-distance"
-                      min="0"
-                      placeholder="Optional"
-                  /></label>
-                  <p class="seed-muted">
-                    Distance uses the nearest sampled block of each region. A group uses the farthest of
-                    these distances.
-                  </p>
-                  <label class="seed-check"
-                    ><input type="checkbox" id="seed-closed" />Hide incomplete patches</label
-                  >
-                </details>
-              </div>
-              <div class="seed-actions">
-                <button id="seed-run" class="primary" type="submit">Draw map</button
-                ><button type="button" id="seed-example">Example</button>
-              </div>
-              <p id="seed-error" role="alert" hidden></p>
-              <label class="seed-check"
-                ><input id="seed-remember" type="checkbox" />Remember settings and seed here</label
-              >
-              <p id="seed-privacy" class="seed-muted">
-                Each scan runs in this browser. Uncheck to erase saved settings.
-              </p>
-            </form>
-            <details class="seed-sheet seed-help">
-              <summary>How to read the map</summary>
-              <p>
-                This is a biome forecast at one fixed Y. The surface may be higher or lower. Caves can
-                appear under a hill even at Y 96.
-              </p>
-              <p>
-                Use ordinary Java world generation for the selected release. Bedrock, data packs, custom
-                dimensions, large biomes and blended or upgraded chunks are unsupported.
-              </p>
-              <p>
-                Each scan covers a square up to ±65,536 blocks, with at most 1,050,625 cells per pass and
-                one background worker. Economy reduces detail and yields more often.
-              </p>
-              <p>
-                Area uses square blocks. Width and depth measure a patch’s bounding box. Large or clipped
-                cells include only the part inside the chosen limits. A patch reaching a scan edge is
-                incomplete, unless that edge is your chosen border.
-              </p>
-              <p>
-                Biome sampling uses
-                <a href="./CUBIOMES-LICENSE.txt" target="_blank" rel="noopener"
-                  >Cubiomes and MIT-licensed contributions</a
-                >. A one-block scan measures the prediction. Java may break a climate tie differently at
-                a boundary, especially in 26.3.
-              </p>
-            </details>
-          </aside>
-        </div>
-      </template>
     </main>
     <footer>
-      BLOCKVIEW / WORKBENCH <span>V0.3.0</span> <span>Java schematics · local-first</span
+      BLOCKVIEW / WORKBENCH <span>V0.4.0</span> <span>Java schematics · local-first</span
       ><span class="disclaimer"
         >Unofficial Minecraft tool. Independent of Mojang and Microsoft, with no endorsement from
         either.</span
@@ -903,11 +555,7 @@
     <script src="exact-review/link.js" defer></script>
     <script src="selection-outline.js" defer></script>
     <script src="mesh-pick.js" defer></script>
-    <script src="anvil.js" defer></script>
-    <script src="file-lookup.js" defer></script>
-    <script src="seed-engine.js" defer></script>
-    <script src="seed-ui.js" defer></script>
-    <script src="app.js" defer></script>
+    <script src="app.js?v=0.4.0" defer></script>
     <script src="workflow.js" defer></script>
   </body>
 </html>

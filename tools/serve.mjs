@@ -9,8 +9,6 @@ const types = {
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
-  '.txt': 'text/plain; charset=utf-8',
-  '.wasm': 'application/wasm',
 };
 const publicPaths = new Map(publicFiles.map((name) => ['/' + name, readFileSync(new URL(name, root))]));
 const port = Number(process.env.PORT || '4173');
@@ -28,9 +26,9 @@ const server = createServer((req, res) => {
       "frame-ancestors 'none'",
       "connect-src 'self' https://piston-data.mojang.com",
       "img-src 'self' data: blob:",
-      "script-src 'self' 'wasm-unsafe-eval'",
+      "script-src 'self'",
       "style-src 'self' 'unsafe-inline'",
-      "worker-src 'self'",
+      "worker-src 'none'",
       "form-action 'none'",
     ].join('; '),
   );
@@ -45,5 +43,5 @@ const server = createServer((req, res) => {
   res.end(req.method === 'HEAD' ? undefined : body);
 });
 server.listen(port, '127.0.0.1', () => {
-  console.log('Blockview is running at http://127.0.0.1:' + server.address().port + '/');
+  console.log('Blockview Workbench is running at http://127.0.0.1:' + server.address().port + '/');
 });

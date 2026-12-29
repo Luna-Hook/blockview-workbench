@@ -1,8 +1,8 @@
 {
   "name": "blockview-workbench",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
-  "description": "A browser-based Java schematic workbench and deterministic biome map.",
+  "description": "Inspect Minecraft Java schematics, plan block patterns and compare revisions in the browser.",
   "license": "MIT",
   "engines": {
     "node": ">=20.11"
@@ -10,7 +10,6 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "test": "node tools/build.mjs && node --test --test-concurrency=1 tests/*.cjs",
-    "start": "node tools/build.mjs && node tools/serve.mjs",
-    "wasm": "node tools/build-biomes.mjs"
+    "start": "node tools/build.mjs && node tools/serve.mjs"
   }
 }

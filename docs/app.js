@@ -100,9 +100,6 @@
   const pages = [
     ['viewTab', 'viewPage'],
     ['toolsTab', 'toolsPage'],
-    ['seedMapTab', 'seedMapPage'],
-    ['seedLocateTab', 'seedLocatePage'],
-    ['seedFileTab', 'seedFilePage'],
     ['compareTab', 'comparePage'],
     ['marksTab', 'marksPage'],
     ['supplyTab', 'supplyPage'],
@@ -120,11 +117,14 @@
   });
   tabMenu.addEventListener('change', () => openTab(Number(tabMenu.value)));
   function revealSelectedTab() {
-    const tab = $(pages[topTab][0]);
-    const r = rail.getBoundingClientRect(),
-      b = tab.getBoundingClientRect();
-    if (b.right > r.right - 4) rail.scrollLeft += b.right - r.right + 5;
-    else if (b.left < r.left + 4) rail.scrollLeft -= r.left - b.left + 5;
+    // Bring the selection into view with as many complete preceding tabs as fit.
+    // Realign after a resize so a wider screen does not retain a cropped first label.
+    const bounds = Array.from(rail.children, (tab) => tab.getBoundingClientRect());
+    const padding = parseFloat(getComputedStyle(rail).paddingInlineStart);
+    const available = rail.clientWidth - 2 * padding;
+    const selected = bounds[topTab];
+    const first = bounds.find((r) => selected.right - r.left <= available) || selected;
+    rail.scrollLeft = Math.round(first.left - bounds[0].left);
   }
   function fitTabs() {
     if (!nav.clientWidth) return;
@@ -139,6 +139,7 @@
   new ResizeObserver(fitTabs).observe(nav);
   document.fonts?.ready.then(fitTabs);
   function openTab(n) {
+    hideMove();
     topTab = n;
     tabMenu.value = String(n);
     for (let i = 0; i < pages.length; i++) {
@@ -1816,24 +1817,145 @@
       return true;
     },
   };
+  // The three former tool URLs point to fixed destinations. Only an explicit
+  // click can navigate there. Never append the current query, hash or storage.
+  const moved = new Map([
+    ['#seed-map', ['Seed Map', 'https://luna-hook.github.io/minecraft-seed-master/#map']],
+    ['#seed-locator', ['Seed Locator', 'https://luna-hook.github.io/minecraft-seed-master/#locator']],
+    ['#seed-file-lookup', ['Seed File Lookup', 'https://luna-hook.github.io/minecraft-seed-master/#file']],
+  ]);
+  const migration = $('tool-move');
+  const recovery = $('old-seed');
+  const oldSeedKey = 'blockview.seed.v1';
+  let seedBackup = null;
+  function clearSeedDisplay() {
+    seedBackup = null;
+    $('old-seed-export').hidden = $('old-seed-help').hidden = true;
+    txt('old-seed-status', '');
+    txt('old-seed-value', '');
+    $('old-seed-actions').hidden = true;
+    $('old-seed-copy').hidden = true;
+  }
+  function hideMove() {
+    if (migration.hidden) return;
+    migration.hidden = true;
+    recovery.open = false;
+    clearSeedDisplay();
+    $('tool-destination').removeAttribute('href');
+    if (location.hash === migration.dataset.origin) {
+      history.replaceState(history.state, '', location.pathname + location.search);
+    }
+  }
+  function showMove(hash, [name, url]) {
+    migration.dataset.origin = hash;
+    txt('tool-move-title', name + ' has moved');
+    txt(
+      'move-context',
+      {
+        '#seed-map': 'Explore Java biomes in Minecraft Seed Master.',
+        '#seed-locator': 'Find biome patches and shared borders in Minecraft Seed Master.',
+        '#seed-file-lookup':
+          'Convert block, chunk and region coordinates to Anvil filenames in Minecraft Seed Master. No seed required.',
+      }[hash],
+    );
+    txt('tool-destination', 'Open ' + name + ' ↗');
+    $('tool-destination').href = url;
+    migration.hidden = false;
+    $('tool-move-title').focus();
+  }
+  $('tool-dismiss').onclick = () => {
+    openTab(0);
+    $('viewTab').focus();
+  };
+  recovery.ontoggle = () => {
+    clearSeedDisplay();
+    if (!recovery.open || migration.hidden) return;
+    try {
+      const saved = localStorage.getItem(oldSeedKey);
+      if (saved === null) {
+        txt('old-seed-status', 'No Workbench seed is saved in this browser.');
+        return;
+      }
+      $('old-seed-actions').hidden = false;
+      const record = JSON.parse(saved);
+      const seed = record?.world?.seed;
+      if (
+        typeof seed !== 'string' ||
+        seed.length > 20 ||
+        !/^[+-]?\d+$/.test(seed) ||
+        BigInt.asIntN(64, BigInt(seed)) !== BigInt(seed)
+      ) {
+        throw Error('Invalid saved seed');
+      }
+      txt('old-seed-status', 'Copy this seed and paste it into Minecraft Seed Master.');
+      txt('old-seed-value', seed);
+      $('old-seed-copy').hidden = false;
+      const { world, query, advanced, economy } = record;
+      if (Array.isArray(query?.nodes) && Array.isArray(query.edges)) {
+        seedBackup = JSON.stringify({ world, query, advanced: !!advanced, economy: !!economy });
+        $('old-seed-export').hidden = $('old-seed-help').hidden = false;
+      }
+    } catch {
+      txt('old-seed-status', 'The saved seed could not be read. Check browser storage.');
+    }
+  };
+  $('old-seed-copy').onclick = async () => {
+    const seed = $('old-seed-value').textContent;
+    if (!seed) return;
+    let message = 'Seed copied. Paste it into Minecraft Seed Master.';
+    try {
+      await navigator.clipboard.writeText(seed);
+    } catch {
+      message = 'Select the number and copy it manually.';
+    }
+    if ($('old-seed-value').textContent === seed) txt('old-seed-status', message);
+  };
+  $('old-seed-export').onclick = () => {
+    if (!seedBackup || migration.hidden || !recovery.open) return;
+    dl('workbench-settings.json', new Blob([seedBackup], { type: 'application/json' }));
+  };
+  $('old-seed-remove').onclick = () => {
+    if (!confirm('Forget the seed and map settings saved by Workbench in this browser?')) return;
+    try {
+      localStorage.removeItem(oldSeedKey);
+      clearSeedDisplay();
+      txt('old-seed-status', 'Workbench seed and map settings removed.');
+      recovery.querySelector('summary').focus();
+    } catch {
+      txt('old-seed-status', 'Could not remove the saved settings. Check browser storage.');
+    }
+  };
+  window.addEventListener('pagehide', () => {
+    recovery.open = false;
+    clearSeedDisplay();
+  });
+  window.addEventListener('storage', (event) => {
+    if (event.key === null || event.key === oldSeedKey) {
+      recovery.open = false;
+      clearSeedDisplay();
+    }
+  });
+
   // Section links are static. Never serialize a seed, filename or world location.
   function openSection(hash = location.hash) {
     const names = {
       '#inspect': 'viewTab',
       '#patterns': 'toolsTab',
-      '#seed-map': 'seedMapTab',
-      '#seed-locator': 'seedLocateTab',
-      '#seed-file-lookup': 'seedFileTab',
       '#roadmap': 'planTab',
     };
-    const n = pages.findIndex(([id]) => id === names[hash]);
+    const destination = moved.get(hash);
+    const n = pages.findIndex(([id]) => id === (destination ? 'planTab' : names[hash]));
     if (n >= 0) openTab(n);
+    else hideMove();
+    if (destination) showMove(hash, destination);
   }
   function visitHash() {
     const hash = location.hash,
       expecting = new URLSearchParams(location.search).get('preview') === '1';
-    if (expecting || hash === '#view' || hash.startsWith('#view=')) void openLinked(hash);
-    else {
+    if (expecting || hash === '#view' || hash.startsWith('#view=')) {
+      hideMove();
+      void openLinked(hash);
+    } else {
       if (!m || $('link-preview').dataset.state) openStandalone(C.sample(), true);
       openSection(hash);
     }
